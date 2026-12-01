@@ -3,6 +3,9 @@ Compass case model using CadQuery.
 Dimensions are in millimetres. Adjust as needed.
 """
 
+# Pylint: these dimension variables intentionally use descriptive lower-case names.
+# pylint: disable=invalid-name
+
 import math
 from pathlib import Path
 
@@ -303,6 +306,7 @@ assembly = cq.Compound.makeCompound([case_body.val(), main_cap.val(), lead_cap.v
 
 
 def export_step_files(output_directory):
+    """Export the assembly parts as STEP files to the specified output directory."""
     output_directory.mkdir(parents=True, exist_ok=True)
     parts = {
         "ZirkelBox_Korpus.step": case_body,
