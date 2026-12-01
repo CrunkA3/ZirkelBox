@@ -14,6 +14,7 @@ from ocp_vscode import show
 case_length = 190.0
 case_width = 43.0
 case_depth = 26.0
+case_corner_radius = 6.0
 wall = 3.0
 bottom_thickness = 3.0
 transition_height = 8.0
@@ -22,7 +23,7 @@ neck_outer_diameter = case_depth
 neck_inner_diameter = neck_outer_diameter - 2 * wall
 rod_height = case_length - 68.0
 rod_clearance = 3.5
-holder_clearance = 12.5
+holder_clearance = 14.5
 
 main_thread_pitch = 3.5
 main_thread_edge_margin = 1.0
@@ -32,20 +33,16 @@ thread_clearance = 0.45
 cap_roof = 3.0
 cap_wall = 3.2
 
-lead_pod_diameter = 24.0
+lead_pod_diameter = 25.0
 lead_pod_height = 10.0
 lead_pocket_diameter = 18.0
 lead_pocket_floor = 1.5
 lead_thread_pitch = 3.0
 lead_thread_edge_margin = 0.8
 lead_thread_turns = (lead_pod_height - 2 * lead_thread_edge_margin) / lead_thread_pitch
-lead_thread_start = (
-    case_length
-    + cap_roof
-    + lead_thread_edge_margin
-)
+lead_thread_start = case_length + cap_roof + lead_thread_edge_margin
 lead_cap_roof = 2.0
-lead_cap_wall = 2.5
+lead_cap_wall = 4
 
 oval_length = case_length - transition_height - neck_height
 neck_start = oval_length + transition_height
@@ -114,25 +111,33 @@ def add_grip_ribs(shape, radius, z_start, height, count, rib_radius):
     return shape
 
 
+case_base_sketch = (
+    cq.Sketch().rect(case_width, case_depth).vertices().fillet(case_corner_radius)
+)
+case_base_sketch_inner = (
+    cq.Sketch()
+    .rect(case_width - bottom_thickness, case_depth - bottom_thickness)
+    .vertices()
+    .fillet(case_corner_radius)
+)
+case_neck_sketch = cq.Sketch().circle(neck_radius)
+case_neck_sketch_inner = cq.Sketch().circle(neck_inner_radius)
+
 lower_transition = (
     cq.Workplane("XY")
-    .circle(neck_radius)
-    .workplane(offset=rod_height)
-    .ellipse(case_width / 2, case_depth / 2)
-    .loft(combine=True)
+    .placeSketch(case_neck_sketch, case_base_sketch.moved(z=rod_height))
+    .loft()
 )
 oval_body = (
     cq.Workplane("XY")
     .workplane(offset=rod_height)
-    .ellipse(case_width / 2, case_depth / 2)
+    .placeSketch(case_base_sketch)
     .extrude(oval_length - rod_height)
 )
 outer_transition = (
     cq.Workplane("XY")
     .workplane(offset=oval_length)
-    .ellipse(case_width / 2, case_depth / 2)
-    .workplane(offset=transition_height)
-    .circle(neck_radius)
+    .placeSketch(case_base_sketch, case_neck_sketch.moved(z=transition_height))
     .loft(combine=True)
 )
 round_neck = (
@@ -141,33 +146,29 @@ round_neck = (
     .circle(neck_radius)
     .extrude(neck_height)
 )
-case_body = (
-    lower_transition
-    .union(oval_body)
-    .union(outer_transition)
-    .union(round_neck)
-)
+case_body = lower_transition.union(oval_body).union(outer_transition).union(round_neck)
 
 inner_lower_transition = (
     cq.Workplane("XY")
-    .workplane(offset=bottom_thickness)
-    .circle(neck_inner_radius)
-    .workplane(offset=rod_height - bottom_thickness)
-    .ellipse(inner_width / 2, inner_depth / 2)
-    .loft(combine=True)
+    .placeSketch(
+        case_neck_sketch_inner.moved(z=bottom_thickness),
+        case_base_sketch_inner.moved(z=rod_height),
+    )
+    .loft()
 )
+
 inner_cavity = (
     cq.Workplane("XY")
     .workplane(offset=rod_height)
-    .ellipse(inner_width / 2, inner_depth / 2)
+    .placeSketch(case_base_sketch_inner)
     .extrude(oval_length - rod_height)
 )
 inner_transition = (
     cq.Workplane("XY")
     .workplane(offset=oval_length)
-    .ellipse(inner_width / 2, inner_depth / 2)
-    .workplane(offset=transition_height)
-    .circle(neck_inner_radius)
+    .placeSketch(
+        case_base_sketch_inner, case_neck_sketch_inner.moved(z=transition_height)
+    )
     .loft(combine=True)
 )
 neck_bore = (
@@ -177,8 +178,7 @@ neck_bore = (
     .extrude(neck_height + 1)
 )
 case_body = (
-    case_body
-    .cut(inner_lower_transition)
+    case_body.cut(inner_lower_transition)
     .cut(inner_cavity)
     .cut(inner_transition)
     .cut(neck_bore)
@@ -299,9 +299,7 @@ lead_cap = add_grip_ribs(
     0.35,
 )
 
-assembly = cq.Compound.makeCompound(
-    [case_body.val(), main_cap.val(), lead_cap.val()]
-)
+assembly = cq.Compound.makeCompound([case_body.val(), main_cap.val(), lead_cap.val()])
 
 
 def export_step_files(output_directory):
